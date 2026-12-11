@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>RepetDesk</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="renderer.mjs"></script>
+</head>
+<body>
+  <main id="repetdesk-week" class="rd-app">
+    <header class="rd-titlebar">
+      <div class="rd-brand"><span class="rdw-app-icon" aria-hidden="true">▦</span><strong>RepetDesk</strong></div>
+      <time id="clock" class="rdw-clock"></time>
+    </header>
+    <aside class="rd-sidebar">
+      <nav aria-label="Разделы RepetDesk">
+        <button class="rd-tab" type="button" data-view="schedule" aria-current="page"><span class="rd-nav-mark rd-nav-calendar" aria-hidden="true"></span>Календарь</button>
+        <button class="rd-tab" type="button" data-view="students"><span class="rd-nav-mark rd-nav-students" aria-hidden="true"></span>Ученики</button>
+        <button class="rd-tab" id="payments" type="button" data-view="payments"><span class="rd-nav-mark rd-nav-payments" aria-hidden="true"></span>Оплаты<span id="payment-count" class="rd-nav-count" hidden></span></button>
+      </nav>
+      <button id="reminder" class="rd-tab rd-reminder" type="button"><span class="rd-nav-mark rd-nav-reminder" aria-hidden="true"></span>Напоминание</button>
+    </aside>
+    <div class="rd-workspace">
+      <section id="view-schedule" class="rd-view" aria-labelledby="schedule-heading">
+        <header class="rd-toolbar">
+          <div class="rd-title">
+            <h1 id="schedule-heading">Расписание</h1>
+            <div class="rd-nav">
+              <p id="week-range"></p>
+              <div class="rd-week-arrows" aria-label="Выбор недели">
+                <button id="previous" class="rd-arrow" type="button" aria-label="Предыдущая неделя"><span aria-hidden="true"></span></button>
+                <button id="next" class="rd-arrow rd-arrow-next" type="button" aria-label="Следующая неделя"><span aria-hidden="true"></span></button>
+              </div>
+              <button id="today" class="rdw-button rd-link" type="button">Сегодня</button>
+            </div>
+          </div>
+          <button id="create" class="rdw-button rdw-primary" type="button">＋ Событие</button>
+        </header>
+        <ul class="rdw-legend" aria-label="Категории">
+          <li><span class="rdw-key rdw-study"></span>Учёба</li>
+          <li><span class="rdw-key rdw-work"></span>Работа</li>
+          <li><span class="rdw-key rdw-lesson"></span>Репетиторство</li>
+          <li><span class="rdw-key rd-personal"></span>Личное</li>
+        </ul>
+        <section class="rd-income" aria-label="Доход от репетиторства">
+          <div class="rd-income-period" id="income-week"></div>
+          <div class="rd-income-period" id="income-month"></div>
+        </section>
+        <section class="rdw-calendar" aria-label="Недельное расписание">
+          <div class="rd-calendar-scroll" tabindex="0" aria-label="Прокручиваемая сетка на семь дней">
+            <div id="calendar" class="rdw-grid"></div>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-students" class="rd-view" aria-labelledby="students-heading" hidden>
+        <header class="rd-toolbar">
+          <h1 id="students-heading">Ученики и группы</h1>
+          <div class="rd-directory-actions"><button id="add-group" class="rdw-button" type="button">＋ Группа</button>
+          <button id="add-student" class="rdw-button rdw-primary" type="button">＋ Ученик</button></div>
+        </header>
+        <div id="student-list" class="rd-view-list"></div>
+      </section>
+
+      <section id="view-payments" class="rd-view" aria-labelledby="payments-heading" hidden>
+        <header class="rd-toolbar"><h1 id="payments-heading">Ждут оплаты</h1></header>
+        <div id="payment-list" class="rd-view-list"></div>
+      </section>
+
+      <p id="status" role="status" hidden></p>
+      <aside id="panel" class="rdw-drawer" aria-labelledby="panel-title" hidden>
+        <header class="rdw-drawer-header">
+          <h2 id="panel-title"></h2>
+          <button id="close" class="rdw-close" type="button" aria-label="Закрыть панель">×</button>
+        </header>
+        <div id="panel-body" class="rd-panel-scroll"></div>
+      </aside>
+    </div>
+  </main>
+
+  <template id="event-form">
+    <form class="rd-form">
+      <label>Название <input name="title" type="text" required maxlength="100" placeholder="Например, занятие с учеником"></label>
+      <label>Категория <select name="category" required>
+        <option value="study">Учёба</option><option value="work">Работа</option>
+        <option value="lesson">Репетиторство</option><option value="personal">Личное</option>
+      </select></label>
+      <label class="rd-link-student" hidden>С кем занятие <select name="student"><option value="">Не выбран</option></select></label>
+      <fieldset class="rd-member-rates" hidden><legend>Ставки участников, ₽/ч</legend><div></div></fieldset>
+      <label class="rd-lesson-rate" hidden>Ставка, ₽/ч <input name="hourly-rate" inputmode="decimal" placeholder="Например, 1500" autocomplete="off"></label>
+      <div class="rd-field"><label for="event-date">Дата</label><input id="event-date" name="date" type="text" required></div>
+      <div class="rd-pair">
+        <div class="rd-field"><label for="event-start">Начало</label><input id="event-start" name="start" type="text" required></div>
+        <div class="rd-field"><label for="event-end">Конец</label><input id="event-end" name="end" type="text" required></div>
+      </div>
+      <label class="rd-check"><input name="weekly" type="checkbox"> Повторять каждую неделю</label>
+      <button type="submit" class="rdw-button rdw-primary">Сохранить</button>
+    </form>
+  </template>
+
+  <template id="group-form">
+    <form class="rd-form">
+      <label>Название группы <input name="group-name" required maxlength="100" placeholder="Например, ЕГЭ по средам"></label>
+      <fieldset class="rd-roster"><legend>Участники</legend><div></div></fieldset>
+      <button class="rdw-button rdw-primary" type="submit">Сохранить группу</button>
+    </form>
+  </template>
+
+  <template id="student-form">
+    <form class="rd-form">
+      <label>Имя <input name="student-name" required maxlength="100"></label>
+      <label>Ставка, ₽/ч <input name="student-rate" inputmode="decimal" placeholder="Например, 1500" autocomplete="off"></label>
+      <label>Заметка <textarea name="student-notes" maxlength="4000" rows="5"></textarea></label>
+      <button class="rdw-button rdw-primary" type="submit">Сохранить</button>
+    </form>
+  </template>
+
+  <template id="transfer-form">
+    <form class="rd-form">
+      <label>Перевели, ₽ <input name="transfer-amount" inputmode="decimal" required autocomplete="off"></label>
+      <div class="rd-field"><label for="transfer-date">Дата перевода</label><input id="transfer-date" name="transfer-date" type="text" required></div>
+      <button class="rdw-button rdw-primary" type="submit">Сохранить перевод</button>
+    </form>
+  </template>
+
+  <template id="move-form">
+    <div class="rd-move">
+      <div class="rd-field"><label for="move-date">День для поиска</label><input id="move-date" name="move-date" type="text"></div>
+      <div class="rd-pair">
+        <div class="rd-field"><label for="min-time">Искать с</label><input id="min-time" name="min-time" type="text"></div>
+        <div class="rd-field"><label for="max-time">до</label><input id="max-time" name="max-time" type="text"></div>
+      </div>
+      <fieldset>
+        <legend>Свободные окна</legend>
+        <div class="rd-slots"></div>
+      </fieldset>
+      <div class="rd-selected"></div>
+      <button type="button" class="rdw-button rdw-primary rd-prepare" disabled>Подготовить сообщение</button>
+    </div>
+    <div class="rdw-reply" hidden>
+      <label>Сообщение для Telegram <textarea readonly rows="6"></textarea></label>
+      <button type="button" class="rdw-button rd-copy">Скопировать текст</button>
+      <label>Что выбрал ученик <select></select></label>
+      <button type="button" class="rdw-button rdw-primary rd-confirm" disabled>Подтвердить перенос</button>
+      <button type="button" class="rdw-button rd-return">Изменить варианты</button>
+    </div>
+  </template>
+</body>
+</html>

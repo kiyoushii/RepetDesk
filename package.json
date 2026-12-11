@@ -1,0 +1,16 @@
+{
+  "name": "repetdesk",
+  "productName": "RepetDesk",
+  "version": "0.3.1",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "package:win": "electron-packager . RepetDesk --platform=win32 --arch=x64 --out=dist/%npm_package_version% --overwrite --ignore=\"^[/](dist|test)([/]|$)\""
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.2"
+  }
+}
