@@ -81,6 +81,21 @@ async function open() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
+  const contents = window.webContents;
+  contents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || !input.control || input.alt || input.meta) return;
+    const level = contents.getZoomLevel();
+    let next;
+    if (input.code === "Equal" || input.code === "NumpadAdd" || input.key === "+") {
+      next = Math.min(5, level + 0.5);
+    } else if (input.code === "Minus" || input.code === "NumpadSubtract" || input.key === "-") {
+      next = Math.max(-3, level - 0.5);
+    } else if (input.key === "0") {
+      next = 0;
+    } else return;
+    event.preventDefault();
+    contents.setZoomLevel(next);
+  });
   await window.loadURL("repet://app/index.html");
 }
 
